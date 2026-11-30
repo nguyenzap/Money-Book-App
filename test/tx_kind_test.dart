@@ -205,6 +205,12 @@ void main() {
       }
     });
 
+    test('chỉ cho mượn mới ghi được kiểu phải thu không qua ví', () {
+      for (final k in TxKind.values) {
+        expect(k.canBeReceivableOnly, k == TxKind.lend, reason: k.name);
+      }
+    });
+
     test('chiều danh mục', () {
       expect(TxKind.income.categoryFlow, CategoryFlow.income);
       expect(TxKind.expense.categoryFlow, CategoryFlow.expense);

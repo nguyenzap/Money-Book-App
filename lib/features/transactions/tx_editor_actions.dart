@@ -40,7 +40,7 @@ class TxEditorActions {
         amount: amount,
         occurredAt: occurredAt,
         walletFromId: form.walletFromIdToSave,
-        walletToId: form.walletToId,
+        walletToId: form.walletToIdToSave,
         categoryId: form.categoryId,
         personId: form.personIdToSave,
         fundId: form.fundIdToSave,
@@ -56,7 +56,7 @@ class TxEditorActions {
       amount: amount,
       occurredAt: occurredAt,
       walletFromId: form.walletFromIdToSave,
-      walletToId: form.walletToId,
+      walletToId: form.walletToIdToSave,
       categoryId: form.categoryId,
       personId: form.personIdToSave,
       fundId: form.fundIdToSave,
@@ -66,7 +66,9 @@ class TxEditorActions {
     return TxActionResult(
       form.isPaidByOther
           ? 'Đã ghi ${formatVnd(amount)}, bạn nợ lại người trả dùm'
-          : 'Đã ghi giao dịch',
+          : form.isReceivableOnly
+              ? 'Đã ghi ${formatVnd(amount)} phải thu'
+              : 'Đã ghi giao dịch',
     );
   }
 

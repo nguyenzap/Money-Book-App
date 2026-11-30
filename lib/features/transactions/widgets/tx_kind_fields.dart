@@ -40,8 +40,8 @@ List<Widget> txKindFields({
         onChanged: onWalletTo,
       ),
     ]);
-  } else if (kind.needsWalletFrom && !form.isPaidByOther) {
-    // Người khác trả thì không có ví nào bị trừ, nên ẩn ô chọn ví.
+  } else if (kind.needsWalletFrom && !form.isDebtOnlyMode) {
+    // Ghi nợ không qua ví (phải trả / phải thu) thì không có ví nào bị trừ.
     widgets.add(WalletDropdown(
       label: 'Trừ vào ví',
       icon: Icons.account_balance_wallet_outlined,

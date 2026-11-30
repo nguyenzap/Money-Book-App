@@ -160,6 +160,26 @@ không tách thành "vay rồi chi" vì mình chưa hề cầm số tiền đó.
   người mà lại có ví hoặc quỹ (đếm hai lần). Trả lại thì ghi `repay` thường.
 - `TxView.isPaidByOther`; `signedAmount` vẫn âm dù không có ví.
 
+## Phải thu (không qua ví)
+
+Nằm chung trong màn "Ghi nợ" qua thanh chuyển `Phải trả` / `Phải thu` ở đầu màn
+(mặc định `Phải trả`; khoá khi đang sửa giao dịch). Dùng khi người khác nợ mình
+một khoản nhưng không có dòng tiền nào rời ví (ví dụ bạn ăn chung đồ ăn mình đã
+ghi chi trước đó).
+
+- Lưu thành `TxKind.lend` với `wallet_from_id = null`, `wallet_to_id = null`,
+  `fund_id = null`, `category_id = null`, bắt buộc `person_id`. Không đổi
+  schema DB.
+- `TxKind.canBeReceivableOnly` (chỉ `lend`), `TxForm.isReceivableOnly`,
+  `TxView.isReceivableOnly`.
+- `debt_delta = +amount` qua `TxKind.debtDelta`; không có chân ví nên số dư ví
+  và `runningBalances` không đổi; `lend` không vào thống kê hay ngân sách;
+  `watchSpentOutsideBudgetsOnDay` lọc `wallet_from_id IS NOT NULL` nên không
+  đếm vào tiền tự do đã tiêu hôm nay (`ImpactNoteSection` cũng ẩn).
+- `TxView.title` (khi không có ghi chú): `Phải thu · <tên người>`;
+  `TxView.subtitle`: `Không qua ví`; `TxView.signedAmount`: `0` (không có tiền
+  vào/ra ví, khoản nợ nằm ở sổ nợ).
+
 ## Tất toán từng khoản
 
 Cột `transactions.settles_tx_id` (`Transactions.settlesTxId`, nullable, tham chiếu

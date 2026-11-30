@@ -250,7 +250,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Vay mượn'), findsOneWidget);
     expect(find.text('Ghi nợ'), findsOneWidget);
-    expect(find.text('Người khác trả dùm, mình nợ lại'), findsOneWidget);
+    expect(find.text('Ghi khoản nợ không qua ví'), findsOneWidget);
     await close(tester);
   });
 }

@@ -220,6 +220,8 @@ class _DebtTimeline extends StatelessWidget {
         final muted = view.isDebtSettled;
         final target =
             view.tx.settlesTxId == null ? null : byId[view.tx.settlesTxId!];
+        final kindLabel =
+            view.isReceivableOnly ? 'Phải thu' : view.kind.label;
 
         return ListTile(
           leading: IconAvatar(
@@ -233,7 +235,7 @@ class _DebtTimeline extends StatelessWidget {
           title: Text(
             view.tx.note?.trim().isNotEmpty == true
                 ? view.tx.note!.trim()
-                : (view.category?.name ?? view.kind.label),
+                : (view.category?.name ?? kindLabel),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: muted ? TextStyle(color: scheme.outline) : null,
@@ -243,7 +245,7 @@ class _DebtTimeline extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                '${view.kind.label} · '
+                '$kindLabel · '
                 '${formatDate(DateTime.fromMillisecondsSinceEpoch(view.tx.occurredAt))}',
                 style: TextStyle(color: scheme.outline, fontSize: 12.5),
               ),

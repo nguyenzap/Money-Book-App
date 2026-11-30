@@ -17,6 +17,7 @@ class TxForm {
     this.personId,
     this.fundId,
     this.paidByOther = false,
+    this.receivableOnly = false,
     this.splitEnabled = false,
     this.billEnabled = false,
     this.isEditing = false,
@@ -32,6 +33,10 @@ class TxForm {
   /// Công tắc "người khác trả dùm" đang bật (có thể chưa được phép, xem
   /// [isPaidByOther]).
   final bool paidByOther;
+
+  /// Chế độ "phải thu" không qua ví đang bật (có thể chưa được phép, xem
+  /// [isReceivableOnly]).
+  final bool receivableOnly;
   final bool splitEnabled;
   final bool billEnabled;
   final bool isEditing;
@@ -39,6 +44,7 @@ class TxForm {
   /// Chỉ đổi các công tắc, giữ nguyên loại và các id.
   TxForm copyWithFlags({
     bool? paidByOther,
+    bool? receivableOnly,
     bool? splitEnabled,
     bool? billEnabled,
     bool? isEditing,
@@ -50,6 +56,7 @@ class TxForm {
     personId: personId,
     fundId: fundId,
     paidByOther: paidByOther ?? this.paidByOther,
+    receivableOnly: receivableOnly ?? this.receivableOnly,
     splitEnabled: splitEnabled ?? this.splitEnabled,
     billEnabled: billEnabled ?? this.billEnabled,
     isEditing: isEditing ?? this.isEditing,
@@ -60,15 +67,24 @@ class TxForm {
   /// Người khác trả thì mình chỉ ghi phần của mình, không có gì để chia. Sửa
   /// một giao dịch đã có thì không đụng tới cả nhóm.
   bool get canSplit =>
-      !isEditing && kind.canSplit && !billEnabled && !paidByOther;
+      !isEditing && kind.canSplit && !billEnabled && !isDebtOnlyMode;
 
   /// Đang ghi kiểu chia tiền.
   bool get usesSplit => canSplit && splitEnabled;
 
   bool get canPayByOther => kind.canBePaidByOther && !splitEnabled;
 
-  /// Người khác trả dùm: không chọn ví, chọn người mình nợ.
+  /// Người khác trả dùm (Phải trả): không chọn ví, chọn người mình nợ.
   bool get isPaidByOther => canPayByOther && paidByOther;
+
+  /// Phải thu không qua ví: không chọn ví, chọn người nợ mình.
+  bool get isReceivableOnly => kind.canBeReceivableOnly && receivableOnly;
+
+  /// Đang ở chế độ Ghi nợ không qua ví (Phải trả hoặc Phải thu).
+  bool get isDebtOnlyMode => isPaidByOther || isReceivableOnly;
+
+  /// Thanh chọn Phải trả / Phải thu ở đầu màn Ghi nợ.
+  bool get showsDebtModeToggle => isDebtOnlyMode;
 
   bool get canBill => kind.canHaveBill && !splitEnabled;
 
@@ -81,22 +97,35 @@ class TxForm {
       kind.canSaveAsTemplate &&
       !splitEnabled &&
       !billEnabled &&
-      !paidByOther;
+      !isDebtOnlyMode;
 
-  /// Ô "Lấy từ quỹ": người khác trả thì tiền không qua quỹ nào của mình.
-  bool get showsFundPicker => kind.canUseFund && !isPaidByOther;
+  /// Ô "Lấy từ quỹ": ghi nợ không qua ví thì tiền không qua quỹ nào của mình.
+  bool get showsFundPicker => kind.canUseFund && !isDebtOnlyMode;
 
-  /// Thanh chọn loại giao dịch: ẩn khi đang ghi/sửa khoản "Ghi nợ" (người
-  /// khác trả dùm, loại luôn là chi tiêu).
-  bool get showsKindSelector => !isPaidByOther;
+  /// Thanh chọn loại giao dịch: ẩn khi đang ở chế độ Ghi nợ không qua ví.
+  bool get showsKindSelector => !isDebtOnlyMode;
 
   /// Ô chọn người: các loại nợ hoặc khoản chi do người khác trả dùm.
   bool get showsPersonPicker => kind.needsPerson || isPaidByOther;
 
   /// Tiêu đề thanh trên cùng của màn hình ghi/sửa giao dịch.
-  String get title => isPaidByOther
+  String get title => isDebtOnlyMode
       ? 'Ghi nợ'
       : (isEditing ? 'Sửa giao dịch' : 'Ghi giao dịch');
+
+  /// Đổi qua lại giữa Phải trả ([isPaidByOther]) và Phải thu
+  /// ([isReceivableOnly]) trong chế độ Ghi nợ. Giữ lại người đã chọn và dọn
+  /// các trường không liên quan. Đang sửa giao dịch thì không cho đổi.
+  TxForm switchDebtMode({required bool receivable}) {
+    if (isEditing) return this;
+    return TxForm(
+      kind: receivable ? TxKind.lend : TxKind.expense,
+      personId: personId,
+      paidByOther: !receivable,
+      receivableOnly: receivable,
+      isEditing: isEditing,
+    );
+  }
 
   /// Đổi loại giao dịch thì phải dọn những trường không còn ý nghĩa, nếu không
   /// sẽ ghi xuống DB một danh mục hoặc một người chẳng liên quan gì.
@@ -132,6 +161,7 @@ class TxForm {
       fundId: next.canUseFund ? fundId : null,
       splitEnabled: next.canSplit ? splitEnabled : false,
       paidByOther: next.canBePaidByOther ? paidByOther : false,
+      receivableOnly: next.canBeReceivableOnly ? receivableOnly : false,
       billEnabled: billEnabled,
       isEditing: isEditing,
     );
@@ -147,6 +177,9 @@ class TxForm {
     }
     if (isPaidByOther) {
       return personId == null ? 'Hãy chọn người đã trả dùm' : null;
+    }
+    if (isReceivableOnly) {
+      return null;
     }
     if (kind.requiresBothWallets) {
       if (walletFromId == null) return 'Hãy chọn ví nguồn';
@@ -166,12 +199,14 @@ class TxForm {
     return null;
   }
 
-  // Người khác trả thì tiền không qua ví hay quỹ nào. Khoản chi thường thì
-  // không mang người theo — có người là thành nợ.
+  // Ghi nợ không qua ví thì tiền không qua ví hay quỹ nào. Khoản chi thường
+  // thì không mang người theo — có người là thành nợ.
 
-  int? get walletFromIdToSave => isPaidByOther ? null : walletFromId;
+  int? get walletFromIdToSave => isDebtOnlyMode ? null : walletFromId;
 
-  int? get fundIdToSave => isPaidByOther ? null : fundId;
+  int? get walletToIdToSave => isDebtOnlyMode ? null : walletToId;
+
+  int? get fundIdToSave => isDebtOnlyMode ? null : fundId;
 
   int? get personIdToSave =>
       kind.needsPerson || isPaidByOther ? personId : null;

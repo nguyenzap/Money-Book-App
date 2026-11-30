@@ -84,6 +84,29 @@ void main() {
     expect(await repo.balanceOf(wallet), 1000000);
   });
 
+  test('phải thu không qua ví: không ví, có người, câu báo riêng', () async {
+    final r = await actions.save(
+      TxForm(
+        kind: TxKind.lend,
+        walletFromId: wallet,
+        personId: nam,
+        receivableOnly: true,
+      ),
+      amount: 60000,
+      occurredAt: at,
+      note: 'Ăn chung',
+      bill: const [],
+    );
+    expect(r.message, 'Đã ghi ${formatVnd(60000)} phải thu');
+    final view = (await all()).single;
+    expect(view.isReceivableOnly, isTrue);
+    expect(view.tx.walletFromId, isNull);
+    expect(view.tx.walletToId, isNull);
+    expect(view.tx.personId, nam);
+    expect(await repo.balanceOf(wallet), 1000000);
+    expect(await repo.netDebtOf(nam), 60000);
+  });
+
   test('sửa: giữ hoá đơn cũ khi được bảo giữ, bỏ khi gửi danh sách rỗng',
       () async {
     const lines = [BillLine(name: 'Phở', quantity: 1, unitPrice: 50000)];

@@ -95,7 +95,7 @@ class TxTile extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          if (isTransfer)
+          if (isTransfer || view.isReceivableOnly)
             Text(
               formatVnd(view.tx.amount),
               style: TextStyle(
@@ -107,7 +107,7 @@ class TxTile extends StatelessWidget {
             MoneyText(signed, signed: true),
           if (view.kind.isDebtKind)
             Text(
-              view.kind.label,
+              view.isReceivableOnly ? 'Phải thu' : view.kind.label,
               style: TextStyle(fontSize: 11, color: scheme.outline),
             ),
           if (balanceLine != null)
