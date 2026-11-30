@@ -221,4 +221,85 @@ void main() {
       expect(f.walletFromIdToSave, 1);
     });
   });
+
+  group('Phải thu (không qua ví)', () {
+    const receivable = TxForm(
+      kind: TxKind.lend,
+      walletFromId: 1,
+      walletToId: 2,
+      categoryId: 5,
+      fundId: 9,
+      personId: 4,
+      receivableOnly: true,
+    );
+
+    test('ẩn chọn loại, ví, quỹ, danh mục, hoá đơn, chia tiền, lưu mẫu', () {
+      expect(receivable.isReceivableOnly, isTrue);
+      expect(receivable.isPaidByOther, isFalse);
+      expect(receivable.isDebtOnlyMode, isTrue);
+      expect(receivable.showsDebtModeToggle, isTrue);
+      expect(receivable.showsKindSelector, isFalse);
+      expect(receivable.showsFundPicker, isFalse);
+      expect(receivable.showsPersonPicker, isTrue);
+      expect(receivable.kind.needsCategory, isFalse);
+      expect(receivable.canSplit, isFalse);
+      expect(receivable.canBill, isFalse);
+      expect(receivable.canSaveAsTemplate, isFalse);
+      expect(receivable.title, 'Ghi nợ');
+      expect(receivable.copyWithFlags(isEditing: true).title, 'Ghi nợ');
+      expect(
+        const TxForm(kind: TxKind.expense, receivableOnly: true)
+            .isReceivableOnly,
+        isFalse,
+      );
+    });
+
+    test('chỉ cần chọn người, không cần ví', () {
+      const missingPerson = TxForm(kind: TxKind.lend, receivableOnly: true);
+      expect(missingPerson.validateSelection(), 'Hãy chọn người');
+      expect(
+        const TxForm(
+          kind: TxKind.lend,
+          personId: 4,
+          receivableOnly: true,
+        ).validateSelection(),
+        isNull,
+      );
+    });
+
+    test('khi lưu luôn bỏ ví và quỹ, giữ người', () {
+      expect(receivable.walletFromIdToSave, isNull);
+      expect(receivable.walletToIdToSave, isNull);
+      expect(receivable.fundIdToSave, isNull);
+      expect(receivable.personIdToSave, 4);
+    });
+
+    test('switchDebtMode đổi qua lại Phải trả / Phải thu, khoá khi sửa', () {
+      const paid = TxForm(
+        kind: TxKind.expense,
+        categoryId: 5,
+        personId: 4,
+        paidByOther: true,
+        billEnabled: true,
+      );
+      final toRec = paid.switchDebtMode(receivable: true);
+      expect(toRec.kind, TxKind.lend);
+      expect(toRec.isReceivableOnly, isTrue);
+      expect(toRec.isPaidByOther, isFalse);
+      expect(toRec.personId, 4);
+      expect(toRec.categoryId, isNull);
+      expect(toRec.walletFromId, isNull);
+      expect(toRec.billEnabled, isFalse);
+
+      final backToPaid = toRec.switchDebtMode(receivable: false);
+      expect(backToPaid.kind, TxKind.expense);
+      expect(backToPaid.isPaidByOther, isTrue);
+      expect(backToPaid.isReceivableOnly, isFalse);
+      expect(backToPaid.personId, 4);
+
+      final editing = paid.copyWithFlags(isEditing: true);
+      expect(identical(editing.switchDebtMode(receivable: true), editing),
+          isTrue);
+    });
+  });
 }

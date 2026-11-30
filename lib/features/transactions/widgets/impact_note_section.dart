@@ -31,7 +31,7 @@ class ImpactNoteSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     const none = SizedBox.shrink();
-    if (form.isEditing) return none;
+    if (form.isEditing || form.isReceivableOnly) return none;
     final today = ref.watch(todayProvider);
     if (monthKeyOf(occurredAt) != monthKeyOf(today)) return none;
 

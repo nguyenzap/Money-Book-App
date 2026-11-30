@@ -3,6 +3,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:moneybook/core/db/database.dart';
 import 'package:moneybook/core/db/repository.dart';
+import 'package:moneybook/core/domain/running_balance.dart';
 import 'package:moneybook/core/domain/tx_kind.dart';
 import 'package:moneybook/core/format/dates.dart';
 import 'package:moneybook/features/backup/backup_service.dart';
@@ -179,5 +180,83 @@ void main() {
     final people = await freshRepo.watchPeople().first;
     final restoredNam = people.firstWhere((p) => p.name == 'Nam');
     expect(await freshRepo.netDebtOf(restoredNam.id), -50000);
+  });
+
+  group('Phải thu (không qua ví)', () {
+    Future<int> receivableFromNam(int amount) => repo.addTransaction(
+      kind: TxKind.lend,
+      amount: amount,
+      occurredAt: when,
+      personId: nam,
+    );
+
+    test('ví không đổi, người đó nợ mình +amount, không vào thống kê', () async {
+      await receivableFromNam(60000);
+      expect(await repo.balanceOf(wallet), 1000000);
+      expect(await repo.netDebtOf(nam), 60000);
+      expect(await repo.watchTotalOwed().first, 0);
+
+      final totals = await repo.watchMonthTotals(monthKeyOf(when)).first;
+      expect(totals.income, 0);
+      expect(totals.expense, 0);
+      expect(await repo.watchCategoryTotals(monthKeyOf(when)).first, isEmpty);
+    });
+
+    test('không tính vào tiền tự do đã tiêu hôm nay', () async {
+      await receivableFromNam(60000);
+      final spentOutside = await repo
+          .watchSpentOutsideBudgetsOnDay(dayKeyOf(when), monthKeyOf(when))
+          .first;
+      expect(spentOutside, 0);
+    });
+
+    test('updateTransaction giữ nguyên ví null và cập nhật công nợ', () async {
+      final id = await receivableFromNam(60000);
+      await repo.updateTransaction(
+        id: id,
+        kind: TxKind.lend,
+        amount: 95000,
+        occurredAt: when,
+        personId: nam,
+        note: 'Cập nhật phần ăn',
+      );
+      final view = (await repo.getTransaction(id))!;
+      expect(view.isReceivableOnly, isTrue);
+      expect(view.tx.walletFromId, isNull);
+      expect(view.tx.walletToId, isNull);
+      expect(view.tx.note, 'Cập nhật phần ăn');
+      expect(await repo.netDebtOf(nam), 95000);
+      expect(await repo.balanceOf(wallet), 1000000);
+    });
+
+    test('TxView: isReceivableOnly, title, subtitle và signedAmount bằng 0',
+        () async {
+      final id = await receivableFromNam(60000);
+      final view = (await repo.getTransaction(id))!;
+      expect(view.isReceivableOnly, isTrue);
+      expect(view.isPaidByOther, isFalse);
+      expect(view.title, 'Phải thu · Nam');
+      expect(view.subtitle, 'Không qua ví');
+      expect(view.signedAmount, 0);
+
+      // Cho mượn thường có ví thì không phải isReceivableOnly.
+      final normalId = await repo.addTransaction(
+        kind: TxKind.lend,
+        amount: 40000,
+        occurredAt: when,
+        walletFromId: wallet,
+        personId: nam,
+      );
+      final normalView = (await repo.getTransaction(normalId))!;
+      expect(normalView.isReceivableOnly, isFalse);
+      expect(normalView.signedAmount, -40000);
+    });
+
+    test('runningBalances không bị ảnh hưởng bởi khoản phải thu', () async {
+      final id = await receivableFromNam(60000);
+      final txs = await db.select(db.transactions).get();
+      final running = runningBalances(txs, {wallet: 1000000});
+      expect(running[id], isEmpty);
+    });
   });
 }

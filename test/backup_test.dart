@@ -122,6 +122,38 @@ void main() {
       expect(debts.first.net, 200000);
     });
 
+    test('phải thu không qua ví nhập lại đúng công nợ và không đụng ví',
+        () async {
+      await sourceRepo.addTransaction(
+        kind: TxKind.lend,
+        amount: 75000,
+        occurredAt: DateTime(2026, 9, 6, 18),
+        personId: nam,
+        note: 'Ăn chung đồ mình mua',
+      );
+
+      final raw = jsonDecode(await sourceBackup.buildJson())
+          as Map<String, dynamic>;
+      // Cố tình sửa debtDelta trong file để chắc chắn import tính lại.
+      (raw['transactions'] as List).first['debtDelta'] = 0;
+
+      final restored = await restoreToFreshDb(jsonEncode(raw));
+      final wallets = await restored.watchWalletsWithBalance().first;
+      expect(
+        wallets.firstWhere((w) => w.name == 'Tiền mặt').balance,
+        1000000,
+      );
+      final debts = await restored.watchDebts().first;
+      expect(debts, hasLength(1));
+      expect(debts.first.person.name, 'Nam');
+      expect(debts.first.net, 75000);
+      final view = (await restored.watchTransactions().first).single;
+      expect(view.isReceivableOnly, isTrue);
+      expect(view.tx.walletFromId, isNull);
+      expect(view.tx.walletToId, isNull);
+      expect(view.tx.debtDelta, 75000);
+    });
+
     test('thống kê tháng giữ nguyên', () async {
       await sourceRepo.addTransaction(
         kind: TxKind.expense,

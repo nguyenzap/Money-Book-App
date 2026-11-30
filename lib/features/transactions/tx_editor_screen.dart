@@ -102,8 +102,11 @@ class _TxEditorScreenState extends ConsumerState<TxEditorScreen> {
   /// phải giữ nguyên hoá đơn cũ, không được hiểu "chưa bật" là "bỏ hoá đơn".
   bool _billLoading = false;
 
-  /// Người khác trả dùm: không chọn ví, chọn người mình nợ.
+  /// Người khác trả dùm (Phải trả): không chọn ví, chọn người mình nợ.
   bool _paidByOther = false;
+
+  /// Phải thu không qua ví: không chọn ví, chọn người nợ mình.
+  bool _receivableOnly = false;
 
   bool get _isEditing => widget.editing != null;
 
@@ -118,6 +121,7 @@ class _TxEditorScreenState extends ConsumerState<TxEditorScreen> {
     personId: _personId,
     fundId: _fundId,
     paidByOther: _paidByOther,
+    receivableOnly: _receivableOnly,
     splitEnabled: _split.enabled,
     billEnabled: _bill.enabled,
     isEditing: _isEditing,
@@ -147,6 +151,7 @@ class _TxEditorScreenState extends ConsumerState<TxEditorScreen> {
       _personId = editing.tx.personId;
       _fundId = editing.tx.fundId;
       _paidByOther = editing.isPaidByOther;
+      _receivableOnly = editing.isReceivableOnly;
       _occurredAt =
           DateTime.fromMillisecondsSinceEpoch(editing.tx.occurredAt);
       if (editing.hasBill) {
@@ -239,7 +244,25 @@ class _TxEditorScreenState extends ConsumerState<TxEditorScreen> {
       _personId = f.personId;
       _fundId = f.fundId;
       _paidByOther = f.paidByOther;
+      _receivableOnly = f.receivableOnly;
       _split.enabled = f.splitEnabled;
+    });
+  }
+
+  /// Đổi qua lại giữa Phải trả và Phải thu trong chế độ Ghi nợ.
+  void _switchDebtMode(bool receivable) {
+    final f = _form.switchDebtMode(receivable: receivable);
+    setState(() {
+      _kind = f.kind;
+      _walletFromId = f.walletFromId;
+      _walletToId = f.walletToId;
+      _categoryId = f.categoryId;
+      _personId = f.personId;
+      _fundId = f.fundId;
+      _paidByOther = f.paidByOther;
+      _receivableOnly = f.receivableOnly;
+      _split.enabled = f.splitEnabled;
+      _bill.enabled = f.billEnabled;
     });
   }
 
@@ -369,6 +392,26 @@ class _TxEditorScreenState extends ConsumerState<TxEditorScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
               children: [
+                if (_form.showsDebtModeToggle) ...[
+                  SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment(
+                        value: false,
+                        label: Text('Phải trả'),
+                        icon: Icon(Icons.south_west),
+                      ),
+                      ButtonSegment(
+                        value: true,
+                        label: Text('Phải thu'),
+                        icon: Icon(Icons.north_east),
+                      ),
+                    ],
+                    selected: {_form.isReceivableOnly},
+                    onSelectionChanged:
+                        _isEditing ? null : (s) => _switchDebtMode(s.first),
+                  ),
+                  const SizedBox(height: 20),
+                ],
                 if (_form.showsKindSelector) ...[
                   KindSelector(selected: _kind, onChanged: _changeKind),
                   const SizedBox(height: 20),

@@ -76,11 +76,18 @@ class TxView {
   /// Khoản chi người khác trả dùm: không đụng ví, mình nợ [person].
   bool get isPaidByOther => kind.canBePaidByOther && tx.personId != null;
 
+  /// Khoản phải thu không qua ví: người khác nợ mình nhưng không có tiền rời ví.
+  bool get isReceivableOnly =>
+      kind.canBeReceivableOnly &&
+      tx.walletFromId == null &&
+      tx.walletToId == null;
+
   /// Nhãn chính hiển thị trên dòng giao dịch.
   String get title {
     final note = tx.note?.trim();
     if (note != null && note.isNotEmpty) return note;
     if (category != null) return category!.name;
+    if (isReceivableOnly) return 'Phải thu · ${person?.name ?? '?'}';
     if (person != null) return '${kind.label} · ${person!.name}';
     if (kind == TxKind.transfer) {
       return '${walletFrom?.name ?? '?'} → ${walletTo?.name ?? '?'}';
@@ -94,6 +101,7 @@ class TxView {
       return '${walletFrom?.name ?? '?'} → ${walletTo?.name ?? '?'}';
     }
     if (isPaidByOther) return '${person?.name ?? '?'} trả dùm';
+    if (isReceivableOnly) return 'Không qua ví';
     final wallet = walletFrom ?? walletTo;
     return <String>[
       if (wallet != null) wallet.name,
@@ -105,7 +113,8 @@ class TxView {
   /// Chuyển ví trả về 0 vì tổng tài sản không đổi.
   ///
   /// Người khác trả dùm thì ví không đổi nhưng mình mắc nợ thêm, nên vẫn là
-  /// một khoản trừ.
+  /// một khoản trừ. Ngược lại, phải thu không qua ví không làm đổi ví (khoản
+  /// nợ nằm ở sổ nợ) nên trả về 0.
   int get signedAmount {
     if (kind == TxKind.transfer) return 0;
     if (isPaidByOther) return -tx.amount;

@@ -75,7 +75,7 @@ class QuickActionSheet extends ConsumerWidget {
             ListTile(
               leading: const IconAvatar(icon: Icons.receipt_long_outlined),
               title: const Text('Ghi nợ'),
-              subtitle: const Text('Người khác trả dùm, mình nợ lại'),
+              subtitle: const Text('Ghi khoản nợ không qua ví'),
               onTap: () {
                 Navigator.pop(context);
                 openTxEditor(

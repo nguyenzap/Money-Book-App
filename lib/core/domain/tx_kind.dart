@@ -144,6 +144,15 @@ extension TxKindX on TxKind {
   /// [debtDelta] với `hasPerson: true`.
   bool get canBePaidByOther => this == TxKind.expense;
 
+  /// Có ghi được kiểu "phải thu" không qua ví không: người khác nợ mình một
+  /// khoản nhưng không có tiền nào rời ví (ví dụ bạn ăn chung đồ mình đã ghi
+  /// chi trước đó).
+  ///
+  /// Ghi bằng một khoản [lend] không có chân ví nào, có người đi kèm: số dư
+  /// ví không đổi, không tính vào thống kê / ngân sách / tiền tự do đã tiêu
+  /// hôm nay, chỉ cộng công nợ (+amount qua [debtDelta]).
+  bool get canBeReceivableOnly => this == TxKind.lend;
+
   /// Có chia được hoá đơn cho nhiều người (trả dùm) không.
   bool get canSplit => this == TxKind.expense;
 
